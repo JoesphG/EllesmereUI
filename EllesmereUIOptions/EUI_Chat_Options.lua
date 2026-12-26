@@ -1735,6 +1735,17 @@ initFrame:SetScript("OnEvent", function(self)
         end
         y = y - h
 
+        _, h = W:DualRow(parent, y,
+            { type="toggle", text="Emoji in Chat",
+              tooltip="Shows emoji, :shortcodes: and smileys such as :) as pictures.",
+              getValue=function() return Cfg("chatEmoji") == true end,
+              setValue=function(v)
+                  Set("chatEmoji", v)
+                  ECHAT.ApplyEmoji()
+              end },
+            EllesmereUI.BlankRowCfg())
+        y = y - h
+
         -- Sound dropdown: shallow-copy the runtime tables so _menuOpts
         -- (preview icon) doesn't pollute the shared tables.
         local whisperSoundValues = {}

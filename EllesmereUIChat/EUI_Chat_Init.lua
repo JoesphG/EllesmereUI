@@ -157,6 +157,7 @@ initFrame:SetScript("OnEvent", function(self)
         return msg == ""
     end)
     ECHAT.ApplyLootFilter()
+    ECHAT.ApplyEmoji()
 
     ---------------------------------------------------------------------------
     --  3. Temporary window (whisper) detection.
@@ -1119,6 +1120,7 @@ initFrame:SetScript("OnEvent", function(self)
         end
         ECHAT.ApplyChatterClassColor()
         ECHAT.ApplyLootFilter()
+        ECHAT.ApplyEmoji()
     end
 
     ---------------------------------------------------------------------------
