@@ -110,7 +110,8 @@ end
 
 -- Inert until the feature turns on.
 local eventFrame = CreateFrame("Frame")
-local holder, arrow, text, driver
+local holder, arrow, text, driver, clickTarget
+local dismissed
 local rangeFormat         -- the distance with a short unit (Build)
 local navFrame            -- the game's navigation frame while one exists (never without NAV)
 local tracking            -- something is tracked: the driver runs
@@ -237,12 +238,12 @@ end
 
 -- Where what you track is on a map: x, y in 0..1, or nothing.
 local function OnMap(mapID)
-    if kind == ST.Corpse then
     -- A newly placed pin can exist before the navigation path is ready.
     if kind == ST.UserWaypoint then
         local pin = C_Map.GetUserWaypoint()
         if pin and pin.uiMapID == mapID then return pin.position.x, pin.position.y end
     end
+    if kind == ST.Corpse then
         local pos = C_DeathInfo.GetCorpseMapPosition(mapID)
         if pos then return pos.x, pos.y end
         return
@@ -277,8 +278,8 @@ end
 -- to the continent: the map, x, y, and the map's size in yards.
 local function Resolve(mapID)
     kind = C_SuperTrack.GetHighestPrioritySuperTrackingType()
-    while mapID do
     if not kind and C_Map.HasUserWaypoint() then kind = ST.UserWaypoint end
+    while mapID do
         local x, y = OnMap(mapID)
         -- On this map: inside it, and not the 0, 0 a lookup can give for "not here".
         if x and y and x >= 0 and x <= 1 and y >= 0 and y <= 1 and (x > 0 or y > 0) then
@@ -325,8 +326,8 @@ local function Tick()
 
     bearing, dist = nil, nil
     local pos = destMap and C_Map.GetPlayerMapPosition(destMap, "player")
-    local px, py = pos and pos.x, pos and pos.y
     if IsSecret(pos) then pos = nil end
+    local px, py = pos and pos.x, pos and pos.y
     if not IsSecret(px) and not IsSecret(py) and px and py and (px ~= 0 or py ~= 0) then
         -- Maps are north up: x grows east, y grows south.
         local east, north = (destX - px) * mapW, (py - destY) * mapH
@@ -401,6 +402,7 @@ local function OnUpdate(_, elapsed)
     if show ~= shown then
         shown = show
         arrow:SetShown(show)
+        clickTarget:SetShown(show)
     end
     local label = show and dist ~= nil
     if label ~= hasText then
@@ -428,6 +430,18 @@ local function CollectSpin()
     return spinGroups
 end
 
+-- Dismiss this target until tracking changes. Only a user pin owns a /way route.
+local function DismissArrow()
+    if not shown or EllesmereUI._unlockActive or InCombatLockdown() then return end
+    if kind == ST.UserWaypoint and C_Map.HasUserWaypoint() then
+        local ok = pcall(C_Map.ClearUserWaypoint)
+        if not ok or C_Map.HasUserWaypoint() then return end
+        if ns.CancelWaypointRoute then ns.CancelWaypointRoute() end
+    end
+    dismissed = true
+    Sync()
+end
+
 -- Built the first time the feature has something to show or to place.
 local function Build()
     if holder then return end
@@ -435,6 +449,12 @@ local function Build()
 
     arrow = holder:CreateTexture(nil, "ARTWORK")
     arrow:Hide()
+    clickTarget = CreateFrame("Button", nil, holder)
+    clickTarget:SetAllPoints(arrow)
+    clickTarget:RegisterForClicks("RightButtonUp")
+    clickTarget:SetPassThroughButtons("LeftButton", "MiddleButton", "Button4", "Button5")
+    clickTarget:SetScript("OnClick", DismissArrow)
+    clickTarget:Hide()
     Layout()
     Place()
     Paint()
@@ -469,7 +489,8 @@ end
 -- and each time the target or the game's navigation frame comes or goes.
 -- fresh: a new target, nothing is known about it yet.
 function Sync(fresh)
-    local track = Enabled() and (navFrame ~= nil or C_SuperTrack.IsSuperTrackingAnything()
+    if fresh then dismissed = nil end
+    local track = not dismissed and Enabled() and (navFrame ~= nil or C_SuperTrack.IsSuperTrackingAnything()
         or C_Map.HasUserWaypoint() or (not NAV and C_SuperTrack.GetHighestPrioritySuperTrackingType() ~= nil))
     if fresh or track ~= tracking then
         bestMap, destMap, bearing, dist, arrivedAt = nil, nil, nil, nil, nil
@@ -483,6 +504,7 @@ function Sync(fresh)
     elseif holder then
         driver:Hide()
         arrow:Hide()
+        clickTarget:Hide()
         text:Hide()
         shown, hasText = false, false
     end
@@ -540,6 +562,7 @@ end
 local function Apply()
     if Enabled() then
         eventFrame:RegisterEvent("SUPER_TRACKING_CHANGED")
+        eventFrame:RegisterEvent("USER_WAYPOINT_UPDATED")
         if NAV then
             eventFrame:RegisterEvent("NAVIGATION_FRAME_CREATED")
             eventFrame:RegisterEvent("NAVIGATION_FRAME_DESTROYED")
@@ -562,7 +585,6 @@ local function Restyle()
     if not holder then return end
     Layout()
     Paint()
-        eventFrame:RegisterEvent("USER_WAYPOINT_UPDATED")
     lastRot = nil  -- the next frame turns the new art
     if EllesmereUI._unlockActive then
         EllesmereUI.RepositionBarToMover("EUI_WaypointArrow")

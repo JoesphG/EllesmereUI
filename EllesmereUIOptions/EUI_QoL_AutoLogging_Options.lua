@@ -293,7 +293,7 @@ local function BuildAutoLoggingPage(pageName, parent, yOffset)
         -- next time.
         { type    = "dropdown",
           text    = "Waypoint Arrow",
-          tooltip = "Points to your tracked quest or map pin.",
+          tooltip = "Points to your tracked quest or map pin. Right-click outside combat to dismiss the arrow and clear a tracked pin.",
           values  = arrowValues, order = arrowOrder,
           getValue = function()
               if ArrowGet("enabled") ~= true then return "none" end

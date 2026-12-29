@@ -202,6 +202,12 @@ local function SyncArrival()
 end
 ns.WaypointArrivalSync = SyncArrival  -- the options cog calls it after a change
 
+function ns.CancelWaypointRoute()
+    listed, announced = nil, nil
+    wipe(held)
+    SyncArrival()
+end
+
 local function FlushHeld()
     for i = 1, #held do Say(held[i]) end
     wipe(held)
@@ -330,8 +336,7 @@ local function HandleWay(msg)
     msg = strtrim(msg or "")
     if CLEAR[msg:lower()] then
         -- Stops waiting for the list; the pin itself stays the player's to remove.
-        listed = nil
-        SyncArrival()
+        ns.CancelWaypointRoute()
         Hint(EllesmereUI.L("To remove the pin, ctrl-click it on the world map."))
         return
     end
