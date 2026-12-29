@@ -647,11 +647,11 @@ end
 
 local tagOf = setmetatable({}, { __mode = "k" })
 
--- for our results list: tag, color, flag
+-- for our results list: tag and color
 function ns.RegionTagOf(resultID)
     if not TagsOn() then return nil end
     local d = ns.RegionInfo(RegionOf(resultID))
-    if d then return d.tag, d.r, d.g, d.b, d.flag end
+    if d then return d.tag, d.r, d.g, d.b end
 end
 
 -- same tag for an applicant's "name-realm"
@@ -660,10 +660,10 @@ function ns.RegionTagOfName(name)
     local realm = name:match("%-(.+)$") or (GetNormalizedRealmName and GetNormalizedRealmName())
     if not realm or Secret(realm) then return nil end
     local d = ns.RegionInfo(ns.RegionOfRealm(realm))
-    if d then return d.tag, d.r, d.g, d.b, d.flag end
+    if d then return d.tag, d.r, d.g, d.b end
 end
 
--- "Relaxed | OCE [flag]" after the playstyle on blizzard's row
+-- "Relaxed | OCE" after the playstyle on blizzard's row
 local function Parts(entry)
     local p = tagOf[entry]
     if p then return p end
@@ -674,7 +674,6 @@ local function Parts(entry)
     p = {
         sep  = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"),
         tag  = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"),
-        flag = f:CreateTexture(nil, "OVERLAY"),
     }
     p.sep:SetText("||")  -- escaped pipe draws one |
     p.sep:SetTextColor(0.35, 0.35, 0.35, 1)
@@ -773,7 +772,7 @@ local function TagEntry(entry)
     if not (entry and entry.Playstyle) then return end
     local p = Parts(entry)
     RowArt(entry, p)
-    p.sep:Hide(); p.tag:Hide(); p.flag:Hide()
+    p.sep:Hide(); p.tag:Hide()
     if not (TagsOn() and entry.resultID) then return end
     local d = ns.RegionInfo(RegionOf(entry.resultID))
     if not d then return end
@@ -801,14 +800,6 @@ local function TagEntry(entry)
     p.tag:SetText(d.tag)
     p.tag:SetTextColor(d.r, d.g, d.b, 1)
     p.tag:Show()
-    local art = d.flag
-    if art then
-        p.flag:SetTexture(art)
-        p.flag:SetSize(math.floor(size * 4 / 3 + 0.5), size)
-        p.flag:ClearAllPoints()
-        p.flag:SetPoint("LEFT", p.tag, "RIGHT", 4, 0)
-        p.flag:Show()
-    end
 end
 
 local function RetagRows()

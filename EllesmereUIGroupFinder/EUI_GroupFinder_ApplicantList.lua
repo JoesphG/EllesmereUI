@@ -534,8 +534,6 @@ local function MakeLine(b, k)
     l.bullet:SetTextColor(0.6, 0.6, 0.6)
     l.region = l:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     l.region:SetPoint("TOPLEFT", l.name, "BOTTOMLEFT", 0, -2)
-    l.regionFlag = l:CreateTexture(nil, "ARTWORK")
-    l.regionFlag:SetPoint("LEFT", l.region, "RIGHT", 4, 0)
     l.progress = l:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     l.progress:SetJustifyH("LEFT")
     l.progress:SetWordWrap(false)
@@ -887,8 +885,8 @@ local function FillLine(l, id, k, n, grey, noTouch)
         x = x + marksW + 1
     end
     -- Region and raid progress share the line under the applicant's name.
-    local tag, tr, tg, tb, flag
-    if not grey and ns.RegionTagOfName then tag, tr, tg, tb, flag = ns.RegionTagOfName(name) end
+    local tag, tr, tg, tb
+    if not grey and ns.RegionTagOfName then tag, tr, tg, tb = ns.RegionTagOfName(name) end
     local lineSize = ns.OwnListSize("lineSize")
     local progress
     if rowH < ns.OwnListSize("titleSize") + lineSize + 6 then
@@ -916,18 +914,12 @@ local function FillLine(l, id, k, n, grey, noTouch)
     l.bullet:ClearAllPoints()
     l.bullet:SetPoint("LEFT", l, "LEFT", 9, nameY)
     l.region:SetShown(tag ~= nil)
-    l.regionFlag:SetShown(tag ~= nil and flag ~= nil)
     if tag then
         FontSize(l.region, lineSize)
         l.region:SetText(tag)
         l.region:SetTextColor(tr, tg, tb, 1)
-        if flag then
-            local fh = math.max(8, lineSize)
-            l.regionFlag:SetSize(math.floor(fh * 4 / 3 + 0.5), fh)
-            l.regionFlag:SetTexture(flag)
-        end
     end
-    local regionW = tag and math.ceil(l.region:GetStringWidth()) + (flag and 4 + l.regionFlag:GetWidth() or 0) or 0
+    local regionW = tag and math.ceil(l.region:GetStringWidth()) or 0
     local offset = tag and regionW + 6 or 0
     l.progress:SetShown(progress ~= nil and room > offset)
     if progress and room > offset then

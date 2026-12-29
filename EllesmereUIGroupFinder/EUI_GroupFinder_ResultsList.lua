@@ -692,14 +692,12 @@ local function MakeRow(i, parent)
     r.sep2 = r:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     r.sep2:SetText("||")
     r.tag = r:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    r.flag = r:CreateTexture(nil, "OVERLAY")
-    r.flag:SetSize(13, 10)
     r.sep3 = r:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     r.sep3:SetText("||")
     r.timer = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     -- kept for every paint of this row: line three's parts, the sized ones,
     -- the line layout, the members and the open roles
-    r.line3 = { r.sep1, r.style, r.sep2, r.tag, r.flag, r.sep3, r.timer }
+    r.line3 = { r.sep1, r.style, r.sep2, r.tag, r.sep3, r.timer }
     r.lineFS = { r.sep1, r.style, r.sep2, r.tag, r.sep3, r.timer }
     r.lineH, r.lineY = {}, {}
     r.members, r.mpool, r.needs = {}, {}, {}
@@ -1036,7 +1034,6 @@ local function LineThree(r, id, info, src)
     for i = 1, #parts do parts[i]:Hide() end
     local gone = r.gone
     Grey(r.sep1, gone); Grey(r.style, gone); Grey(r.sep2, gone); Grey(r.sep3, gone); Grey(r.timer, gone)
-    r.flag:SetDesaturated(gone)
     r.signedAt = nil
     r.l3prev = nil
     if (r.lines or 0) < 3 then return end
@@ -1046,8 +1043,8 @@ local function LineThree(r, id, info, src)
     if not (gc and gc.extraShowPlaystyle == false) and type(ps) == "number" and not Secret(ps) then
         style = _G["GROUP_FINDER_GENERAL_PLAYSTYLE" .. ps] or ""
     end
-    local tag, tr, tg, tb, flag
-    tag, tr, tg, tb, flag = src.region(id)
+    local tag, tr, tg, tb
+    tag, tr, tg, tb = src.region(id)
     if style ~= "" then
         r.style:SetText(style)
         Put(r, r.style)
@@ -1057,12 +1054,6 @@ local function LineThree(r, id, info, src)
         r.tag:SetText(tag)
         if gone then r.tag:SetTextColor(DelR, DelG, DelB) else r.tag:SetTextColor(tr, tg, tb, 1) end
         Put(r, r.tag, 4)
-        if flag then
-            local fh = math.max(8, ns.OwnListSize("lineSize"))
-            r.flag:SetSize(math.floor(fh * 4 / 3 + 0.5), fh)
-            r.flag:SetTexture(flag)
-            Put(r, r.flag, 4)
-        end
     end
     local at = src.signedAt(id)
     if at then
