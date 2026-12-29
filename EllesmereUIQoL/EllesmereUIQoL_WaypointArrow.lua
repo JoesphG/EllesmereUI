@@ -54,7 +54,6 @@ local DEFAULT_POS = { point = "CENTER", relPoint = "CENTER", x = 0, y = 220 }
 local TRACKED_EVENTS = {
     "NAVIGATION_DESTINATION_REACHED",
     "SUPER_TRACKING_PATH_UPDATED",
-    "USER_WAYPOINT_UPDATED",
     "QUEST_POI_UPDATE",
     "QUEST_LOG_UPDATE",
 }
@@ -239,6 +238,11 @@ end
 -- Where what you track is on a map: x, y in 0..1, or nothing.
 local function OnMap(mapID)
     if kind == ST.Corpse then
+    -- A newly placed pin can exist before the navigation path is ready.
+    if kind == ST.UserWaypoint then
+        local pin = C_Map.GetUserWaypoint()
+        if pin and pin.uiMapID == mapID then return pin.position.x, pin.position.y end
+    end
         local pos = C_DeathInfo.GetCorpseMapPosition(mapID)
         if pos then return pos.x, pos.y end
         return
@@ -274,6 +278,7 @@ end
 local function Resolve(mapID)
     kind = C_SuperTrack.GetHighestPrioritySuperTrackingType()
     while mapID do
+    if not kind and C_Map.HasUserWaypoint() then kind = ST.UserWaypoint end
         local x, y = OnMap(mapID)
         -- On this map: inside it, and not the 0, 0 a lookup can give for "not here".
         if x and y and x >= 0 and x <= 1 and y >= 0 and y <= 1 and (x > 0 or y > 0) then
@@ -321,7 +326,8 @@ local function Tick()
     bearing, dist = nil, nil
     local pos = destMap and C_Map.GetPlayerMapPosition(destMap, "player")
     local px, py = pos and pos.x, pos and pos.y
-    if px and py and (px ~= 0 or py ~= 0) then
+    if IsSecret(pos) then pos = nil end
+    if not IsSecret(px) and not IsSecret(py) and px and py and (px ~= 0 or py ~= 0) then
         -- Maps are north up: x grows east, y grows south.
         local east, north = (destX - px) * mapW, (py - destY) * mapH
         bearing = math.atan2(east, north)
@@ -464,7 +470,7 @@ end
 -- fresh: a new target, nothing is known about it yet.
 function Sync(fresh)
     local track = Enabled() and (navFrame ~= nil or C_SuperTrack.IsSuperTrackingAnything()
-        or (not NAV and C_SuperTrack.GetHighestPrioritySuperTrackingType() ~= nil))
+        or C_Map.HasUserWaypoint() or (not NAV and C_SuperTrack.GetHighestPrioritySuperTrackingType() ~= nil))
     if fresh or track ~= tracking then
         bestMap, destMap, bearing, dist, arrivedAt = nil, nil, nil, nil, nil
         away = true
@@ -556,6 +562,7 @@ local function Restyle()
     if not holder then return end
     Layout()
     Paint()
+        eventFrame:RegisterEvent("USER_WAYPOINT_UPDATED")
     lastRot = nil  -- the next frame turns the new art
     if EllesmereUI._unlockActive then
         EllesmereUI.RepositionBarToMover("EUI_WaypointArrow")
@@ -591,7 +598,7 @@ eventFrame:SetScript("OnEvent", function(_, event, region)
         eventFrame:UnregisterEvent("PLAYER_LOGIN")
         TakeOverMarker()
         Apply()
-    elseif event == "SUPER_TRACKING_CHANGED" then
+    elseif event == "SUPER_TRACKING_CHANGED" or event == "USER_WAYPOINT_UPDATED" then
         Sync(true)
     elseif event == "NAVIGATION_FRAME_CREATED" then
         navFrame = region
