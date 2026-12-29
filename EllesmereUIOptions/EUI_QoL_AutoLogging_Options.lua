@@ -311,7 +311,7 @@ local function BuildAutoLoggingPage(pageName, parent, yOffset)
           end },
         { type    = "toggle",
           text    = "Enable /way Command", undoReload = true,
-          tooltip = "Adds /way, which prints a map pin link.",
+          tooltip = "Adds /way to place a map pin and print a link.",
           -- Off by default.
           getValue = function() return WayCfg().enabled == true end,
           setValue = function(v)
@@ -352,6 +352,10 @@ local function BuildAutoLoggingPage(pageName, parent, yOffset)
         disabled = function() return WayCfg().enabled ~= true end,
         disabledTooltip = "Enable /way Command",
         rows = {
+            { type="toggle", label="Place Pins Automatically",
+              tooltip="Places the first pin and advances on arrival outside combat. Turn off to use chat links only.",
+              get=function() return WayCfg().autoPin ~= false end,
+              set=function(v) SetWay("autoPin", v) end },
             { type="toggle", label="Hand-Placed Pin Arrival",
               get=function() return WayCfg().manualArrival == true end,
               set=function(v)

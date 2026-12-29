@@ -2,17 +2,13 @@ if EUI_CLIENT_BLOCKED then return end -- pre-12.1 client failsafe (EllesmereUI_C
 -------------------------------------------------------------------------------
 --  EllesmereUIQoL_Waypoint.lua
 --  /way [#mapID | zone] x y [description] [; ...] prints one link per
---  destination; a click on a link places Blizzard's native map pin. Arrival
+--  destination and places the first unambiguous pin out of combat. Arrival
 --  at a listed destination is announced, and with the cog option arrival at
 --  a hand-placed pin too. /euiway is always registered, /way only while no
 --  other addon owns it.
 --
---  Taint: nothing here calls a C_Map user waypoint setter or a C_SuperTrack
---  setter. USER_WAYPOINT_UPDATED is a synchronous event, so a setter call
---  would run Blizzard's map pin code inside this addon's call, and a
---  super-track set from addon code would leave Blizzard's tracking state
---  written by an addon. The pin is placed by Blizzard's worldmap link
---  handler, on the player's own click.
+--  USER_WAYPOINT_UPDATED fires synchronously. The /way cog can restore
+--  link-only placement to keep Blizzard's pin updates on the player's click.
 -------------------------------------------------------------------------------
 -- Off by default and reload-gated: while off, nothing below runs.
 if not (EllesmereUIDB and EllesmereUIDB.waypointCmd and EllesmereUIDB.waypointCmd.enabled == true) then return end
@@ -29,6 +25,17 @@ local function Hint(msg) Say(CC.DIM .. msg .. "|r") end
 local function ManualArrival()
     local cfg = EllesmereUIDB.waypointCmd
     return cfg ~= nil and cfg.manualArrival == true
+end
+
+local function PlacePin(dest)
+    local cfg = EllesmereUIDB.waypointCmd
+    if not cfg or cfg.enabled ~= true or cfg.autoPin == false or InCombatLockdown() or dest.ambiguous then return false end
+    if not C_Map.CanSetUserWaypointOnMap(dest.mapID) then return false end
+    local point = UiMapPoint.CreateFromCoordinates(dest.mapID, dest.x / 100, dest.y / 100)
+    local ok, placed = pcall(C_Map.SetUserWaypoint, point)
+    if not ok or not placed then return false end
+    pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true)
+    return true
 end
 
 local function MapLabel(mapID)
@@ -252,7 +259,9 @@ local function OnArrival()
         for k = 1, #listed - 1 do
             local j = (i + k - 1) % #listed + 1
             if not listed[j].reached then
-                Announce(EllesmereUI.L("Next:") .. " " .. LinkLine(listed[j], j))
+                local nextDest = listed[j]
+                Announce(EllesmereUI.L("Next:") .. " " .. LinkLine(nextDest, j))
+                PlacePin(nextDest)
                 return
             end
         end
@@ -272,7 +281,7 @@ local function ShowDestinations(dests)
     for i, dest in ipairs(dests) do
         Say(LinkLine(dest, #dests > 1 and i))
     end
-    if not hintedClick then
+    if not PlacePin(dests[1]) and not hintedClick then
         hintedClick = true
         Hint(EllesmereUI.L("Click a link to place the pin, then click the pin on the map to track it."))
     end
@@ -354,7 +363,7 @@ local function HandleWay(msg)
                     if parent then label = label .. " (" .. parent.name .. ")" end
                 end
                 dests[#dests + 1] = { mapID = id, x = spec.x, y = spec.y, desc = spec.desc,
-                    label = label, part = n }
+                    label = label, part = n, ambiguous = #ids > 1 }
             end
         end
     end
