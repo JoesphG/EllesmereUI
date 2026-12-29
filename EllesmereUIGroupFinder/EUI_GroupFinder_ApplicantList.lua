@@ -319,8 +319,40 @@ end
 -------------------------------------------------------------------------------
 local rioApi, rioTip, rioWatch, rioLine, rioQueued, rioFaded, rioFadedAlpha
 local function Rio()
-    if rioApi == nil then rioApi = _G.RaiderIO or false end
+    if not rioApi then rioApi = _G.RaiderIO end
     return rioApi and type(rioApi.ShowProfile) == "function" and rioApi or nil
+end
+
+-- Character kills for the listed instance, across its difficulties. Raider.IO
+-- keeps main and previous-season summaries separately from these records.
+local function RaidProgress(name)
+    if not Readable(entryActivity) or Secret(entryActivity.categoryID) or entryActivity.categoryID ~= 3 then return end
+    if ns.OwnListGet("streamerNames") or ns.OwnListGet("streamerRating") then return end
+    if src ~= LIVE then return "VA 8/8h 4/8m" end
+    local api = Rio()
+    if not api or type(api.GetProfile) ~= "function" or Secret(name) or type(name) ~= "string" or name == "" then return end
+    local map = entryActivity.mapID
+    if Secret(map) or type(map) ~= "number" or map <= 0 then return end
+    local player, realm = strsplit("-", name, 2)
+    local ok, profile = pcall(api.GetProfile, player, realm or GetNormalizedRealmName())
+    local raids = ok and Readable(profile) and profile.raidProfile
+    if not Readable(raids) or not Readable(raids.progress) then return end
+    local normal, heroic, mythic, label, total
+    for _, record in ipairs(raids.progress) do
+        local raid = record.raid
+        if raid and raid.mapId == map and record.progressCount > 0 then
+            label, total = raid.shortName, raid.bossCount
+            if record.difficulty == 1 then normal = record.progressCount
+            elseif record.difficulty == 2 then heroic = record.progressCount
+            elseif record.difficulty == 3 then mythic = record.progressCount end
+        end
+    end
+    if not label or not total or total <= 0 then return end
+    local text = label
+    if normal and not heroic and not mythic then text = text .. " " .. normal .. "/" .. total .. "n" end
+    if heroic then text = text .. " " .. heroic .. "/" .. total .. "h" end
+    if mythic then text = text .. " " .. mythic .. "/" .. total .. "m" end
+    if text ~= label then return text end
 end
 
 -- one of raider.io's settings (its saved table falls back to its defaults)
@@ -504,6 +536,9 @@ local function MakeLine(b, k)
     l.region:SetPoint("TOPLEFT", l.name, "BOTTOMLEFT", 0, -2)
     l.regionFlag = l:CreateTexture(nil, "ARTWORK")
     l.regionFlag:SetPoint("LEFT", l.region, "RIGHT", 4, 0)
+    l.progress = l:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    l.progress:SetJustifyH("LEFT")
+    l.progress:SetWordWrap(false)
     l.cells = {}
     for _, key in ipairs({ "ilvl", "rating", "best" }) do
         local fs = l:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -851,18 +886,24 @@ local function FillLine(l, id, k, n, grey, noTouch)
         PlaceMarks(l, l, x, 0)
         x = x + marksW + 1
     end
-    -- region under the name when the row has the height for it
+    -- Region and raid progress share the line under the applicant's name.
     local tag, tr, tg, tb, flag
     if not grey and ns.RegionTagOfName then tag, tr, tg, tb, flag = ns.RegionTagOfName(name) end
     local lineSize = ns.OwnListSize("lineSize")
-    if tag and rowH < ns.OwnListSize("titleSize") + lineSize + 6 then tag = nil end
-    local nameY = tag and math.ceil((lineSize + 2) / 2) or 0
+    local progress
+    if rowH < ns.OwnListSize("titleSize") + lineSize + 6 then
+        tag = nil
+    elseif not grey then
+        progress = RaidProgress(name)
+    end
+    local nameY = (tag or progress) and math.ceil((lineSize + 2) / 2) or 0
     local groupIcon = marker ~= nil and k == 1 and ns.OwnListGet("groupIcon") == true
     PaintGroupMark(l, marker, groupIcon, k, n)
     -- what follows the name: the marks, then the group icon
     local groupW = groupIcon and l.groupIcon:GetWidth() + 1 + math.ceil(l.groupCount:GetStringWidth()) + 3 or 0
     local afterW = groupW + (marksAfter and marksW or 0)
     local nameEnd = l.nameRight - 2 - (afterW > 0 and afterW + 2 or 0)
+    local room = math.max(0, (body:GetWidth() or 200) - btnRoom + nameEnd - x)
     l.name:SetPoint("LEFT", l, "LEFT", x, nameY)
     l.name:SetPoint("RIGHT", l, "RIGHT", nameEnd, nameY)
     if ns.OwnListGet("streamerNames") then
@@ -886,15 +927,24 @@ local function FillLine(l, id, k, n, grey, noTouch)
             l.regionFlag:SetTexture(flag)
         end
     end
+    local regionW = tag and math.ceil(l.region:GetStringWidth()) + (flag and 4 + l.regionFlag:GetWidth() or 0) or 0
+    local offset = tag and regionW + 6 or 0
+    l.progress:SetShown(progress ~= nil and room > offset)
+    if progress and room > offset then
+        FontSize(l.progress, lineSize)
+        l.progress:ClearAllPoints()
+        l.progress:SetPoint("TOPLEFT", l.name, "BOTTOMLEFT", offset, -2)
+        l.progress:SetWidth(room - offset)
+        l.progress:SetText(progress)
+        regionW = offset + math.min(room - offset, math.ceil(l.progress:GetUnboundedStringWidth()))
+    end
     if afterW > 0 then
         -- right after the text, a long name is cut off before it. the row has no
         -- width on its first paint, the body does
-        local room = math.max(0, (body:GetWidth() or 200) - btnRoom + nameEnd - x)
         local textW, y = math.min(math.ceil(l.name:GetUnboundedStringWidth()), room), 0
         if groupIcon then
             -- centered on the row, past the region line; level with the name where
             -- that line leaves no room
-            local regionW = tag and math.ceil(l.region:GetStringWidth()) + (flag and 4 + l.regionFlag:GetWidth() or 0) or 0
             if regionW <= room then y, textW = -nameY, math.max(textW, regionW) end
             l.groupIcon:ClearAllPoints()
             l.groupIcon:SetPoint("LEFT", l.name, "LEFT", textW + 3 + (marksAfter and marksW + 2 or 0), y)
@@ -1495,7 +1545,7 @@ end
 local DT = Enum.LFGListDisplayType
 local PV_ACT = {
     dungeon = { isMythicPlusActivity = true, maxNumPlayers = 5, displayType = DT and DT.RoleEnumerate },
-    raid = { maxNumPlayers = 30, displayType = DT and DT.RoleCount },
+    raid = { categoryID = 3, maxNumPlayers = 30, displayType = DT and DT.RoleCount },
 }
 -- members: class, spec, roles picked (T/H/D), the role they're down for,
 -- item level over yours, rating, best key, timed, and a fixed name (the easter eggs);
