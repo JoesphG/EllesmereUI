@@ -21,7 +21,6 @@ local DEFAULTS = {
     memberStyle      = "below",
     leaderRating     = true,
     leaderCrown      = true,
-    extraShowPlaystyle = false,
     missingRoles     = true,
     specIcons        = true,
     iconSize         = 125,

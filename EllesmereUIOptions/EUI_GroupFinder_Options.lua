@@ -586,7 +586,7 @@ initFrame:SetScript("OnEvent", function(self)
               getValue = function() return Shown("leaderRating") end,
               setValue = function(v) SetShown("leaderRating", v) end },
             { type = "toggle", text = "Show Playstyle",
-              getValue = function() return Shown("extraShowPlaystyle", false) end,
+              getValue = function() return Shown("extraShowPlaystyle", true) end,
               setValue = function(v) SetLine("extraShowPlaystyle", v) end })
         y = y - h
         local notesCfg = { type = "toggle", text = "Show Group Notes",

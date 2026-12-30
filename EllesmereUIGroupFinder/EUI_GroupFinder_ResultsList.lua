@@ -963,7 +963,7 @@ local function Layout(r, h, pending)
     lines[1] = tS + 2
     if room >= tS + nS + 6 then lines[2] = nS + 2 end
     local gc = GFNS.Cfg and GFNS.Cfg()
-    local third = pending or (gc and gc.extraShowPlaystyle == true)
+    local third = pending or not (gc and gc.extraShowPlaystyle == false)
         or (gc and gc.extraRegionTags ~= false and ns.RegionList() ~= nil)
     if lines[2] and third and room >= tS + nS + lS + 10 then lines[3] = lS + 2 end
     local total = 0
@@ -1063,7 +1063,7 @@ local function LineThree(r, id, info, src)
     local style = ""
     local ps = info.generalPlaystyle
     local gc = GFNS.Cfg and GFNS.Cfg()
-    if gc and gc.extraShowPlaystyle == true and type(ps) == "number" and not Secret(ps) then
+    if not (gc and gc.extraShowPlaystyle == false) and type(ps) == "number" and not Secret(ps) then
         style = _G["GROUP_FINDER_GENERAL_PLAYSTYLE" .. ps] or ""
     end
     local tag, tr, tg, tb
@@ -1684,8 +1684,7 @@ function ns.OwnListPreviewTip(r)
     tip:SetOwner(r, "ANCHOR_RIGHT", 25, 0)
     tip:SetText(info.name, 1, 1, 1, 1, true)
     tip:AddLine(ai.fullName)
-    local gc = GFNS.Cfg and GFNS.Cfg()
-    local ps = gc and gc.extraShowPlaystyle and _G["GROUP_FINDER_GENERAL_PLAYSTYLE" .. info.generalPlaystyle]
+    local ps = _G["GROUP_FINDER_GENERAL_PLAYSTYLE" .. info.generalPlaystyle]
     if ps then tip:AddLine(ps, 0.6, 0.6, 0.6) end
     if info.comment ~= "" then
         local fc = LFG_LIST_COMMENT_FONT_COLOR
