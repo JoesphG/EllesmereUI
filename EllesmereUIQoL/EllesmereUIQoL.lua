@@ -4060,11 +4060,12 @@ do
 
         local function CreateCoordFrame()
             if coordFrame then return end
-            local mapLoaded = C_AddOns.IsAddOnLoaded("Blizzard_WorldMap")
-            if not mapLoaded or not WorldMapFrame then return end
+            if not WorldMapFrame or not WorldMapFrame.ScrollContainer then return end
 
-            coordFrame = CreateFrame("Frame", nil, WorldMapFrame.ScrollContainer)
+            -- Keep the readout above the map canvas when the map is maximized.
+            coordFrame = CreateFrame("Frame", nil, WorldMapFrame)
             coordFrame:SetFrameStrata("HIGH")
+            coordFrame:SetFrameLevel(WorldMapFrame.ScrollContainer:GetFrameLevel() + 1)
             coordFrame:SetSize(1, 1)
             coordFrame:SetPoint("BOTTOM", WorldMapFrame.ScrollContainer, "BOTTOM", 0, 10)
 
@@ -4111,9 +4112,10 @@ do
                 -- Player position (hidden in instances)
                 local playerPos = C_Map.GetPlayerMapPosition(mapID, "player")
                 local hasPlayer = false
-                if playerPos then
+                if not EllesmereUI.IsSecret(playerPos) and playerPos then
                     local px, py = playerPos:GetXY()
-                    if px and py and px > 0 and py > 0 then
+                    if not EllesmereUI.IsSecret(px) and not EllesmereUI.IsSecret(py)
+                        and px and py and px > 0 and py > 0 then
                         playerFS:SetText("P: " .. format("%.0f, %.0f", px * 100, py * 100))
                         hasPlayer = true
                     end
