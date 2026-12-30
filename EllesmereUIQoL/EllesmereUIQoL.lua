@@ -4060,12 +4060,11 @@ do
 
         local function CreateCoordFrame()
             if coordFrame then return end
-            if not WorldMapFrame or not WorldMapFrame.ScrollContainer then return end
+            local mapLoaded = C_AddOns.IsAddOnLoaded("Blizzard_WorldMap")
+            if not mapLoaded or not WorldMapFrame then return end
 
-            -- Keep the readout above the map canvas when the map is maximized.
-            coordFrame = CreateFrame("Frame", nil, WorldMapFrame)
+            coordFrame = CreateFrame("Frame", nil, WorldMapFrame.ScrollContainer)
             coordFrame:SetFrameStrata("HIGH")
-            coordFrame:SetFrameLevel(WorldMapFrame.ScrollContainer:GetFrameLevel() + 1)
             coordFrame:SetSize(1, 1)
             coordFrame:SetPoint("BOTTOM", WorldMapFrame.ScrollContainer, "BOTTOM", 0, 10)
 
