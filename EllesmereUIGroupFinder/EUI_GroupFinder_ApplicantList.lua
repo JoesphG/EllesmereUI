@@ -1072,6 +1072,7 @@ local function FillBlock(b, id, numAllowed, current, numInvited)
         b.status:SetText(st[1])
         b.status:SetTextColor(lr, lg, lb)
     end
+    ns.SetInviteHighlight(b, status == "invited")
     -- same row highlight and fade as a results row
     local on = st and ns.OwnListGet(st[5]) ~= false or false
     local style = ns.OwnListGet("statusStyle")

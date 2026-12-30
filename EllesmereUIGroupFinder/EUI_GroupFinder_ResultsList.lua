@@ -541,6 +541,29 @@ local function StatusColor(line)
     return line[2], line[3], line[4]
 end
 ns.StatusColor = StatusColor
+
+-- Rows are reused. Only an outstanding invitation gets a box around its text.
+function ns.SetInviteHighlight(row, invited)
+    local box = row.inviteHighlight
+    if not invited then
+        if box then box:Hide() end
+        return
+    end
+    if not box then
+        box = CreateFrame("Frame", nil, row)
+        box:EnableMouse(false)
+        box:SetPoint("TOPLEFT", row.status, "TOPLEFT", -4, 3)
+        box:SetPoint("BOTTOMRIGHT", row.status, "BOTTOMRIGHT", 4, -3)
+        box.fill = box:CreateTexture(nil, "BACKGROUND")
+        box.fill:SetAllPoints()
+        box.edge = EUI.MakeBorder(box, 1, 1, 1, 1, EUI.PanelPP)
+        row.inviteHighlight = box
+    end
+    local r, g, b = row.status:GetTextColor()
+    box.fill:SetColorTexture(r, g, b, 0.14)
+    box.edge:SetColor(r, g, b, 0.85)
+    box:Show()
+end
 local LINE_OF = {
     [STATUS.declined_delisted] = LINE_DELISTED,
     [STATUS.applied] = LINE_SIGNED, [STATUS.invited] = LINE_ACCEPTED, [STATUS.inviteaccepted] = LINE_ACCEPTED,
@@ -1154,6 +1177,7 @@ local function Fill(r, id, src)
     else
         r.status:SetText("")
     end
+    ns.SetInviteHighlight(r, st == STATUS.invited)
     -- row highlight: an underline, or the whole row tinted
     local line = stale and LINE_MISMATCH or st and LINE_OF[st]
     local on = line and ns.OwnListGet(line[1]) ~= false or false
